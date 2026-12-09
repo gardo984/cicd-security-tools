@@ -1,0 +1,11 @@
+# Local configuration
+.env
+
+# Scan inputs/outputs (like ${WORKSPACE} and /tmp/report in Jenkins)
+workspace/*
+!workspace/.gitkeep
+report/*
+!report/.gitkeep
+
+# NVD/CVD feed data (downloaded by the dc-db updater)
+nvd_cache/

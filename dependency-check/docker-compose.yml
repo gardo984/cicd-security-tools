@@ -1,0 +1,82 @@
+name: dependency-check
+
+services:
+  # Stand-in for the NVD/CVD feed mirror that Jenkins exposes as
+  # http://nvd.internal/nvd_cache/nvdcve-{0}.json.gz
+  # Feed is pulled by /opt/update-nvd.sh (nvd-updater) into ./nvd_cache.
+  dc-db:
+    image: ${DC_DB_IMAGE:-nginx:alpine}
+    container_name: dc-db
+    restart: unless-stopped
+    ports:
+      - "${DC_DB_PORT:-8080}:80"
+    # Default start-up: pull the CVE/NVD feed, then serve it.
+    entrypoint: ["/opt/entrypoint.sh"]
+    command: ["start"]
+    volumes:
+      - ./nvd_cache:/usr/share/nginx/html/nvd_cache
+      - ./docker/dc-db/nginx/sites-enabled/nvd-mirror:/etc/nginx/conf.d/default.conf:ro
+      - ./docker/dc-db/entrypoint.sh:/opt/entrypoint.sh:ro
+      - ./docker/dc-db/nvd-updater/update-nvd.sh:/opt/update-nvd.sh:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/nvd_cache/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    networks:
+      - dc-net
+
+  # Equivalent of the docker{} agent + sh step in deployPythonApp.groovy:
+  #   -u root -v ${WORKSPACE}:/workspace:rw -v /tmp/report:/report:rw
+  #   --add-host=nvd.internal:${JENKINS_HOST} --entrypoint=''
+  dc-cli:
+    image: docker.io/owasp/dependency-check:${DC_VERSION:-latest}
+    container_name: dc-cli
+    restart: "no"
+    user: root
+    # Same as --entrypoint='' in the Jenkins pipeline; the real command is the
+    # dependency-check.sh invocation the pipeline runs via sh.
+    entrypoint: ""
+    # NOTE: $${...} is escaped on purpose: these are expanded inside the
+    # container, not by compose on the host.
+    command:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        exec /usr/share/dependency-check/bin/dependency-check.sh \
+          --scan /workspace \
+          $${DC_PROJECT:+--project "$$DC_PROJECT"} \
+          --out /report \
+          --format "$${DC_FORMAT}" \
+          $${DC_NVD_DATAFEED:+--nvdDatafeed "$$DC_NVD_DATAFEED"} \
+          $${DC_EXTRA_ARGS}
+    environment:
+      DC_FORMAT: ${DC_FORMAT:-HTML}
+      DC_PROJECT: ${DC_PROJECT:-}
+      # Reachable over dc-net by service name; the add-host below is the
+      # literal Jenkins parity (nvd.internal:<host>).
+      DC_NVD_DATAFEED: ${DC_NVD_DATAFEED:-http://dc-db/nvd_cache/nvdcve-{0}.json.gz}
+      DC_EXTRA_ARGS: ${DC_EXTRA_ARGS:-}
+    extra_hosts:
+      - "nvd.internal:${JENKINS_HOST:-host-gateway}"
+    volumes:
+      # ${WORKSPACE} of the Jenkins job -> /workspace (read-write, like the agent)
+      - ${WORKSPACE:-./workspace}:/workspace:rw
+      # /tmp/report on the Jenkins host -> /report
+      - ${REPORT_DIR:-./report}:/report:rw
+      # Keeps the H2 database between runs so the feed is not re-imported
+      - dc-data:/usr/share/dependency-check/data
+    depends_on:
+      dc-db:
+        condition: service_healthy
+    networks:
+      - dc-net
+
+networks:
+  dc-net:
+    driver: bridge
+
+volumes:
+  dc-data:

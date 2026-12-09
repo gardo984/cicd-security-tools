@@ -1,0 +1,26 @@
+server {
+    listen 80;
+    listen [::]:80;
+    server_name rocky-jenkins;  # Change to your server name/IP
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # NVD cache location
+    location /nvd_cache/ {
+        alias /usr/share/nginx/html/nvd_cache/;
+
+        # Cache headers
+        expires 24h;
+        add_header Cache-Control "public, max-age=86400";
+
+        # Enable gzip if client accepts it
+        gzip_static on;
+
+        # Directory listing for debugging
+        autoindex on;
+
+        # Log access
+        access_log /var/log/nginx/nvd-access.log;
+    }
+}
