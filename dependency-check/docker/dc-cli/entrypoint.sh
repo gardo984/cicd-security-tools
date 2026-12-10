@@ -54,4 +54,23 @@ printf "\n### Scanning dir /workspace ###\n\n"
 ls -ltra /workspace
 printf "\n### ---------------- ###\n\n"
 
+# Echo the exact invocation so it can be reproduced by hand; arguments that
+# carry spaces, globs or quotes are printed single-quoted.
+print_command() {
+  printf 'dc-cli:'
+  for arg in "$@"; do
+    case "$arg" in
+      '' | *[!A-Za-z0-9_./:=@%+,-]*)
+        printf " '%s'" "$arg"
+        ;;
+      *)
+        printf ' %s' "$arg"
+        ;;
+    esac
+  done
+  printf '\n\n'
+}
+
+print_command "$DC_BIN" "$@"
+
 exec "$DC_BIN" "$@"
