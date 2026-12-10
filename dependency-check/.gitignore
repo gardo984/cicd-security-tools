@@ -9,3 +9,5 @@ report/*
 
 # NVD/CVD feed data (downloaded by the dc-db updater)
 nvd_cache/
+workspace/
+report/

@@ -41,11 +41,11 @@ becomes:
 | Jenkins | compose |
 |---|---|
 | `-u root` | `user: root` |
-| `--entrypoint=''` | `entrypoint: ""` |
+| `--entrypoint=''` + `sh "…"` | `entrypoint: ["/opt/entrypoint.sh"]` (`docker/dc-cli/entrypoint.sh`) |
 | `-v ${WORKSPACE}:/workspace:rw` | `${WORKSPACE:-./workspace}:/workspace:rw` |
 | `-v /tmp/report:/report:rw` | `${REPORT_DIR:-./report}:/report:rw` |
 | `--add-host=nvd.internal:${JENKINS_HOST}` | `extra_hosts: ["nvd.internal:${JENKINS_HOST:-host-gateway}"]` |
-| `sh "…/dependency-check.sh ${DEPENDENCY_ARGS}"` | `command: /bin/sh -c 'exec …/dependency-check.sh --scan /workspace …'` |
+| `sh "…/dependency-check.sh ${DEPENDENCY_ARGS}"` | entrypoint builds `--scan /workspace --out /report --format $DC_FORMAT …` from the `DC_*` env (extra args come from `DC_EXTRA_ARGS`) |
 | `--nvdDatafeed http://nvd.internal/nvd_cache/nvdcve-{0}.json.gz` | `DC_NVD_DATAFEED=http://dc-db/nvd_cache/nvdcve-{0}.json.gz` |
 
 `JENKINS_HOST` is `hostname -I | awk '{print $1}'` in the pipeline, i.e. the
@@ -68,6 +68,9 @@ docker compose run --rm dc-cli
 # or
 docker compose up dc-cli
 
+# any argument skips the scan and runs that command instead
+docker compose run --rm dc-cli sh
+
 # check the mirror
 curl -I http://localhost:8080/nvd_cache/
 ```
@@ -75,10 +78,25 @@ curl -I http://localhost:8080/nvd_cache/
 Typical flags via `.env`:
 
 ```bash
-DC_PROJECT=backend-zoo
 DC_FORMAT=HTML
 DC_EXTRA_ARGS="--failOnCVSS 7 --exclude **/tests/**"
 WORKSPACE=./workspace/app-library   # same subdir the pipeline scans
+```
+
+There is no `DC_PROJECT`: the Jenkins pipeline does not pass `--project`, so the
+compose file does not either. Add it to `DC_EXTRA_ARGS` (`--project backend-zoo`)
+if you want a project name in the report.
+
+## Auto-detected flags
+
+`docker/dc-cli/entrypoint.sh` adds `--enableExperimental` when `/workspace`
+looks like a Python environment: the directory is (or ends in) `site-packages`,
+or it contains `*.dist-info` / `*.egg-info` metadata next to the sources. The
+Python analyzer is experimental in dependency-check — without the flag the
+`.py` files are silently skipped. A notice is printed on stderr:
+
+```
+dc-cli: /workspace looks like a Python site-packages directory, adding --enableExperimental
 ```
 
 ## Mirror contents (`dc-db` / `nvd_cache/`)

@@ -1,9 +1,7 @@
 name: dependency-check
 
 services:
-  # Stand-in for the NVD/CVD feed mirror that Jenkins exposes as
-  # http://nvd.internal/nvd_cache/nvdcve-{0}.json.gz
-  # Feed is pulled by /opt/update-nvd.sh (nvd-updater) into ./nvd_cache.
+  # Stand-in for the NVD/CVD feed mirror
   dc-db:
     image: ${DC_DB_IMAGE:-nginx:alpine}
     container_name: dc-db
@@ -27,47 +25,21 @@ services:
     networks:
       - dc-net
 
-  # Equivalent of the docker{} agent + sh step in deployPythonApp.groovy:
-  #   -u root -v ${WORKSPACE}:/workspace:rw -v /tmp/report:/report:rw
-  #   --add-host=nvd.internal:${JENKINS_HOST} --entrypoint=''
   dc-cli:
     image: docker.io/owasp/dependency-check:${DC_VERSION:-latest}
     container_name: dc-cli
     restart: "no"
     user: root
-    # Same as --entrypoint='' in the Jenkins pipeline; the real command is the
-    # dependency-check.sh invocation the pipeline runs via sh.
-    entrypoint: ""
-    # NOTE: $${...} is escaped on purpose: these are expanded inside the
-    # container, not by compose on the host.
-    command:
-      - /bin/sh
-      - -c
-      - |
-        set -eu
-        exec /usr/share/dependency-check/bin/dependency-check.sh \
-          --scan /workspace \
-          $${DC_PROJECT:+--project "$$DC_PROJECT"} \
-          --out /report \
-          --format "$${DC_FORMAT}" \
-          $${DC_NVD_DATAFEED:+--nvdDatafeed "$$DC_NVD_DATAFEED"} \
-          $${DC_EXTRA_ARGS}
+    entrypoint: ["/opt/entrypoint.sh"]
     environment:
       DC_FORMAT: ${DC_FORMAT:-HTML}
-      DC_PROJECT: ${DC_PROJECT:-}
-      # Reachable over dc-net by service name; the add-host below is the
-      # literal Jenkins parity (nvd.internal:<host>).
       DC_NVD_DATAFEED: ${DC_NVD_DATAFEED:-http://dc-db/nvd_cache/nvdcve-{0}.json.gz}
       DC_EXTRA_ARGS: ${DC_EXTRA_ARGS:-}
-    extra_hosts:
-      - "nvd.internal:${JENKINS_HOST:-host-gateway}"
     volumes:
-      # ${WORKSPACE} of the Jenkins job -> /workspace (read-write, like the agent)
       - ${WORKSPACE:-./workspace}:/workspace:rw
-      # /tmp/report on the Jenkins host -> /report
       - ${REPORT_DIR:-./report}:/report:rw
-      # Keeps the H2 database between runs so the feed is not re-imported
       - dc-data:/usr/share/dependency-check/data
+      - ./docker/dc-cli/entrypoint.sh:/opt/entrypoint.sh:ro
     depends_on:
       dc-db:
         condition: service_healthy

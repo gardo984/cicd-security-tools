@@ -1,0 +1,25 @@
+2026-12-09 - dependency-check: dc-cli entrypoint script
+
+Changed
+- docker-compose.yml: dc-cli no longer carries the dependency-check.sh call
+  inline in `command`; entrypoint is now docker/dc-cli/entrypoint.sh mounted
+  read-only at /opt/entrypoint.sh (same pattern as dc-db).
+- docker/dc-cli/entrypoint.sh: builds --scan /workspace --out /report
+  --format "$DC_FORMAT", adds --nvdDatafeed / $DC_EXTRA_ARGS only when the
+  matching DC_* variable is non-empty, then execs dependency-check. With
+  arguments it runs them as-is, so `docker compose run --rm dc-cli sh` still
+  gives a shell.
+- docker/dc-cli/entrypoint.sh: if /workspace is a Python site-packages style
+  directory (basename is site-packages, or it holds *.dist-info / *.egg-info),
+  `--enableExperimental` is appended to the default flags so the Python
+  analyzer runs; a one-line notice is printed on stderr.
+- README.md: Jenkins -> compose mapping rows updated for the entrypoint.
+
+Notes
+- No --project / DC_PROJECT: the Jenkins pipeline passes
+  --scan /workspace/app-library --out /report --format HTML --nvdDatafeed …
+  only, so the compose file mirrors those four flags. A project name can still
+  be added via DC_EXTRA_ARGS.
+- Behaviour is unchanged for plain `docker compose up/run dc-cli`; compose no
+  longer needs the `$$` escaping since the expansion moved into the script.
+- Host file needs the exec bit (chmod +x), it is bind-mounted as-is.

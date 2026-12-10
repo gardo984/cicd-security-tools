@@ -1,0 +1,15 @@
+2026-12-09 - dependency-check: dc-db NVD/CVD mirror
+
+Added
+- docker-compose.yml: dc-db (nginx) + dc-cli (owasp/dependency-check 13.0.0), network dc-net.
+- docker/dc-db/entrypoint.sh: command "start" -> update-nvd.sh, tail -F access log, exec nginx.
+- docker/dc-db/nvd-updater/update-nvd.sh: pulls nvd_cache from
+  dependency-check.github.io (shebang sh: nginx:alpine has no bash).
+- docker/dc-db/nginx/sites-enabled/nvd-mirror: serves /nvd_cache/ (autoindex, gzip_static).
+
+Notes
+- nvd_cache/ bind-mounted at /usr/share/nginx/html/nvd_cache, gitignored; 52 files ~205 MB.
+- dc-cli mirrors Jenkins "Security Checks": -u root, ${WORKSPACE}:/workspace,
+  ${REPORT_DIR}:/report, --add-host=nvd.internal:host-gateway, --entrypoint="",
+  --nvdDatafeed http://dc-db/nvd_cache/nvdcve-{0}.json.gz.
+- Mirror does not publish cache.properties (404 upstream, optional).
