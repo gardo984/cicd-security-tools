@@ -13,13 +13,18 @@ Changed
   directory (basename is site-packages, or it holds *.dist-info / *.egg-info),
   `--enableExperimental` is appended to the default flags so the Python
   analyzer runs; a one-line notice is printed on stderr.
-- README.md: Jenkins -> compose mapping rows updated for the entrypoint.
+- README.md: Usage rewritten around the real flow — `export WORKSPACE=<project-directory>`
+  then `docker compose run --rm dc-cli` — with a reminder that Python projects
+  must point WORKSPACE at the virtualenv's site-packages (and that this is what
+  enables the automatic `--enableExperimental`).
 
 Notes
-- No --project / DC_PROJECT: the Jenkins pipeline passes
-  --scan /workspace/app-library --out /report --format HTML --nvdDatafeed …
-  only, so the compose file mirrors those four flags. A project name can still
-  be added via DC_EXTRA_ARGS.
+- No project name is set by default; the entrypoint only passes
+  --scan /workspace --out /report --format HTML --nvdDatafeed …, so a name can
+  be added via DC_EXTRA_ARGS if the report needs one.
+- docker-compose.yml: dc-cli got back the nvd.internal host alias,
+  `extra_hosts: ["nvd.internal:${JENKINS_HOST:-host-gateway}"]`; JENKINS_HOST is
+  optional and falls back to host-gateway when it is not set.
 - Behaviour is unchanged for plain `docker compose up/run dc-cli`; compose no
   longer needs the `$$` escaping since the expansion moved into the script.
 - Host file needs the exec bit (chmod +x), it is bind-mounted as-is.

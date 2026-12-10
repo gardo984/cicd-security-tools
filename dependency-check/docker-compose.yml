@@ -35,6 +35,10 @@ services:
       DC_FORMAT: ${DC_FORMAT:-HTML}
       DC_NVD_DATAFEED: ${DC_NVD_DATAFEED:-http://dc-db/nvd_cache/nvdcve-{0}.json.gz}
       DC_EXTRA_ARGS: ${DC_EXTRA_ARGS:-}
+    # Alias for environments that address the mirror by name instead of the
+    # dc-db service; JENKINS_HOST is optional and defaults to host-gateway.
+    extra_hosts:
+      - "nvd.internal:${JENKINS_HOST:-host-gateway}"
     volumes:
       - ${WORKSPACE:-./workspace}:/workspace:rw
       - ${REPORT_DIR:-./report}:/report:rw

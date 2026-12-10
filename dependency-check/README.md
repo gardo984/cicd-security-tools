@@ -1,13 +1,24 @@
 # OWASP Dependency-Check (local mirror + CLI)
 
-Local docker-compose reproduction of the `Security Checks` stage of
-`project_jenkins/vars/deployPythonApp.groovy`.
+Local docker-compose setup for OWASP Dependency-Check: `dc-cli` scans a project
+directory and reports against an NVD/CVD feed served by a local `dc-db` mirror.
 
 ```
 dc-cli ──► dc-db (nginx) ──► nvd_cache/nvdcve-*.json.gz
   │
   └──► /report (report/)  +  /workspace (workspace/)
 ```
+
+## Glossary
+
+| Section | What it covers |
+|---|---|
+| [Services](#services) | what `dc-db` and `dc-cli` are, network and data volume |
+| [Configuration](#configuration) | every `.env` variable, `nvd.internal` / `JENKINS_HOST` notes |
+| [Usage](#usage) | `export WORKSPACE=…` + `docker compose run --rm dc-cli`, Python note |
+| [Auto-detected flags](#auto-detected-flags) | when `--enableExperimental` is added automatically |
+| [Mirror contents](#mirror-contents) | files the CLI expects under `nvd_cache/` |
+| [Pending](#pending) | known gaps / placeholders |
 
 ## Services
 
@@ -19,73 +30,85 @@ dc-cli ──► dc-db (nginx) ──► nvd_cache/nvdcve-*.json.gz
 Network: `dc-net` (bridge). Data volume: `dc-data` → `/usr/share/dependency-check/data`
 (keeps the H2 database between runs so the feed is not re-imported every time).
 
-## Jenkins → compose mapping (`stage('Security Checks')`)
+## Configuration
 
-The pipeline's docker agent:
+Everything is driven from `.env` (see `.env.example`):
 
-```groovy
-docker {
-    image "docker.io/owasp/dependency-check:latest"
-    args """
-        -u root \
-        -v ${WORKSPACE}:/workspace:rw \
-        -v /tmp/report:/report:rw \
-        --add-host=nvd.internal:${JENKINS_HOST} \
-        --entrypoint=''
-    """
-}
-```
+| Variable | Default | Used for |
+|---|---|---|
+| `WORKSPACE` | `./workspace` | project directory, mounted at `/workspace` |
+| `REPORT_DIR` | `./report` | report output, mounted at `/report` |
+| `DC_FORMAT` | `HTML` | `--format` |
+| `DC_NVD_DATAFEED` | `http://dc-db/nvd_cache/nvdcve-{0}.json.gz` | `--nvdDatafeed` |
+| `DC_EXTRA_ARGS` | *(empty)* | any extra CLI flags |
+| `DC_VERSION` | `latest` | `dc-cli` image tag |
+| `DC_DB_IMAGE` | `nginx:alpine` | `dc-db` image |
+| `DC_DB_PORT` | `8080` | published port of the mirror |
+| `JENKINS_HOST` | `host-gateway` | target of the `nvd.internal` host alias |
 
-becomes:
+Notes:
 
-| Jenkins | compose |
-|---|---|
-| `-u root` | `user: root` |
-| `--entrypoint=''` + `sh "…"` | `entrypoint: ["/opt/entrypoint.sh"]` (`docker/dc-cli/entrypoint.sh`) |
-| `-v ${WORKSPACE}:/workspace:rw` | `${WORKSPACE:-./workspace}:/workspace:rw` |
-| `-v /tmp/report:/report:rw` | `${REPORT_DIR:-./report}:/report:rw` |
-| `--add-host=nvd.internal:${JENKINS_HOST}` | `extra_hosts: ["nvd.internal:${JENKINS_HOST:-host-gateway}"]` |
-| `sh "…/dependency-check.sh ${DEPENDENCY_ARGS}"` | entrypoint builds `--scan /workspace --out /report --format $DC_FORMAT …` from the `DC_*` env (extra args come from `DC_EXTRA_ARGS`) |
-| `--nvdDatafeed http://nvd.internal/nvd_cache/nvdcve-{0}.json.gz` | `DC_NVD_DATAFEED=http://dc-db/nvd_cache/nvdcve-{0}.json.gz` |
+- The feed is consumed over `dc-net` by service name (`dc-db`), so `DC_DB_PORT`
+  is only needed to browse the mirror from the host.
+- `extra_hosts` maps `nvd.internal` to `JENKINS_HOST` (the docker host), for
+  environments where the mirror is referenced by that name instead of `dc-db`.
+  `JENKINS_HOST` is optional and defaults to `host-gateway`.
+- Setting `JENKINS_HOST` only moves the alias; it does **not** change
+  `DC_NVD_DATAFEED`, which keeps pointing at `dc-db` by default. To read the
+  feed through `nvd.internal`, set both, and keep the port that actually serves
+  the mirror:
 
-`JENKINS_HOST` is `hostname -I | awk '{print $1}'` in the pipeline, i.e. the
-docker host — hence the `host-gateway` default. The feed itself is consumed by
-service name (`dc-db`), so publishing `DC_DB_PORT` is only needed to browse it.
+  ```bash
+  JENKINS_HOST=<host-ip>
+  # mirror served on the host's port 80
+  DC_NVD_DATAFEED=http://nvd.internal/nvd_cache/nvdcve-{0}.json.gz
+  # mirror served by dc-db through its published port (DC_DB_PORT, default 8080)
+  DC_NVD_DATAFEED=http://nvd.internal:8080/nvd_cache/nvdcve-{0}.json.gz
+  ```
 
 ## Usage
 
 ```bash
 cp .env.example .env          # already done, adjust if needed
 
-# 1. feed mirror (placeholder nginx serving ./nvd_cache)
-docker compose up -d dc-db
+# 1. point WORKSPACE at the project to scan
+export WORKSPACE=<project-directory>
 
-# 2. put the sources to scan in the "${WORKSPACE}" dir (./workspace)
-#    and the feed files in ./nvd_cache (nvdcve-YYYY.json.gz)
-
-# 3. run the scan once (writes ./report)
+# 2. run the scan once; the report is written to ./report
 docker compose run --rm dc-cli
-# or
-docker compose up dc-cli
+```
 
+`dc-db` is pulled up automatically as a dependency of `dc-cli` (it waits for
+the mirror to become healthy), so it does not have to be started by hand. It is
+left running afterwards; stop it with `docker compose stop dc-db` when you are
+done. The first run also needs the feed files in `./nvd_cache`
+(`nvdcve-YYYY.json.gz` + `.meta`, see below).
+
+For **Python projects**, point `WORKSPACE` at the `site-packages` of the
+virtualenv instead of the project root — that is what the Python analyzer reads,
+and it also triggers the automatic `--enableExperimental` (see
+[Auto-detected flags](#auto-detected-flags)):
+
+```bash
+export WORKSPACE=<project-directory>/.venv/lib/python3.12/site-packages
+```
+
+Other useful invocations:
+
+```bash
 # any argument skips the scan and runs that command instead
 docker compose run --rm dc-cli sh
 
-# check the mirror
+# publish the mirror only (e.g. to inspect it)
+docker compose up -d dc-db
 curl -I http://localhost:8080/nvd_cache/
+
+# stop everything when finished
+docker compose stop dc-db
 ```
 
-Typical flags via `.env`:
-
-```bash
-DC_FORMAT=HTML
-DC_EXTRA_ARGS="--failOnCVSS 7 --exclude **/tests/**"
-WORKSPACE=./workspace/app-library   # same subdir the pipeline scans
-```
-
-There is no `DC_PROJECT`: the Jenkins pipeline does not pass `--project`, so the
-compose file does not either. Add it to `DC_EXTRA_ARGS` (`--project backend-zoo`)
-if you want a project name in the report.
+`WORKSPACE` may also live in `.env` (default `./workspace`); exporting it per
+project is just more convenient.
 
 ## Auto-detected flags
 
@@ -99,10 +122,15 @@ Python analyzer is experimental in dependency-check — without the flag the
 dc-cli: /workspace looks like a Python site-packages directory, adding --enableExperimental
 ```
 
-## Mirror contents (`dc-db` / `nvd_cache/`)
+**Reminder for Python:** point `WORKSPACE` at the `site-packages` of the
+virtualenv (`<project>/.venv/lib/python3.x/site-packages`). Scanning the project
+root works but sees no installed dependencies, so nearly nothing is reported.
 
-The CLI requests, relative to `DC_NVD_DATAFEED`'s directory, the
-`nvd-data-mirror` layout (confirmed from the access log against v13.0.0):
+## Mirror contents
+
+The feed served by `dc-db` from `nvd_cache/`. The CLI requests, relative to
+`DC_NVD_DATAFEED`'s directory, the `nvd-data-mirror` layout (confirmed from the
+access log against v13.0.0):
 
 ```
 cache.properties

@@ -32,7 +32,7 @@ is_site_packages() {
 
 # Optional settings come from the environment; when unset the flag is left
 # out entirely (dependency-check rejects empty option values). Extra flags
-# (--project, --failOnCVSS, …) go through DC_EXTRA_ARGS.
+# (--failOnCVSS, --noupdate, …) go through DC_EXTRA_ARGS.
 set -- --scan "$SCAN_DIR" --out "$REPORT_DIR" --format "${DC_FORMAT:-HTML}"
 
 if is_site_packages "$SCAN_DIR"; then
@@ -49,5 +49,9 @@ if [ -n "${DC_EXTRA_ARGS:-}" ]; then
   # shellcheck disable=SC2086
   set -- "$@" $DC_EXTRA_ARGS
 fi
+
+printf "\n### Scanning dir /workspace ###\n\n"
+ls -ltra /workspace
+printf "\n### ---------------- ###\n\n"
 
 exec "$DC_BIN" "$@"
