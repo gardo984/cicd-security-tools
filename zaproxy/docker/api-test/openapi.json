@@ -1,0 +1,37 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "api-test mock",
+    "description": "Static mock served by nginx so the ZAP scan can be tried without a real application running.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8030"
+    }
+  ],
+  "paths": {
+    "/health/": {
+      "get": {
+        "summary": "Health check",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "service is up"
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "summary": "This OpenAPI document",
+        "operationId": "getOpenapi",
+        "responses": {
+          "200": {
+            "description": "the API definition itself"
+          }
+        }
+      }
+    }
+  }
+}

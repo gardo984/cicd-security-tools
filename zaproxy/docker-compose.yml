@@ -1,0 +1,54 @@
+name: zaproxy
+
+services:
+  zap-api:
+    image: ghcr.io/zaproxy/zaproxy:${ZAP_VERSION:-stable}
+    container_name: zap-api
+    restart: "no"
+    # The target is external: with --network=host the container shares the
+    # host network stack, so anything reachable from the host (external URLs,
+    # services bound to localhost) is reachable. This rules out `networks:`
+    # and `ports:` on this service.
+    network_mode: host
+    entrypoint: ["/opt/entrypoint.sh"]
+    command: ["start"]
+    # Files are addressed relative to /zap/wrk, the mounted work dir.
+    working_dir: /zap/wrk
+    volumes:
+      - ./docker/zap-api/entrypoint.sh:/opt/entrypoint.sh:ro
+      # work dir: report.html (and zap.out etc.) end up here on the host
+      - ${CONFIG_DIR:-./config}:/zap/wrk:rw
+      # context file mounted outside /zap/wrk on purpose: a file mount inside
+      # that directory makes docker create a placeholder file in ./config
+      - ${ZAP_CONTEXT_FILE:-./docker/zap-api/context.context}:/zap/context.context:ro
+    environment:
+      # Target API definition and its format
+      ZAP_TARGET: ${ZAP_TARGET:-http://localhost:8030/openapi.json}
+      ZAP_FORMAT: ${ZAP_FORMAT:-openapi}
+      # Context (-n) and report (-r) file names, as seen by the container:
+      # the context is the file mounted at /zap/context.context, the report is
+      # written relative to /zap/wrk
+      ZAP_CONTEXT: ${ZAP_CONTEXT:-/zap/context.context}
+      ZAP_REPORT_NAME: ${ZAP_REPORT_NAME:-report.html}
+      # ZAP_STRICT=1 drops -I so warnings fail the run; extra flags go here
+      ZAP_STRICT: ${ZAP_STRICT:-0}
+      ZAP_EXTRA_ARGS: ${ZAP_EXTRA_ARGS:-}
+
+  # Mock target for when there is no application to scan: plain nginx serving
+  # /health/ and /openapi.json on :8030. The scan reaches it through the host
+  # network stack, so this service only publishes the port.
+  #   docker compose up -d api-test
+  api-test:
+    image: ${API_TEST_IMAGE:-nginx:alpine}
+    container_name: api-test
+    restart: "no"
+    ports:
+      - "${API_TEST_PORT:-8030}:80"
+    volumes:
+      - ./docker/api-test:/usr/share/nginx/html:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/health/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s

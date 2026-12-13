@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Sample ZAP context (XML, the format -n / Context.import expects).
+     No authentication, every host in scope, static assets excluded. The target
+     is external, so the in-scope regex stays generic: narrow it down to the
+     host under test (or replace the file with the real context exported from
+     the ZAP GUI/API) once the scan feeds third-party URLs. -->
+<configuration>
+    <context>
+        <name>default</name>
+        <desc>Sample context: everything in scope, no authentication.</desc>
+        <inscope>true</inscope>
+        <incregexes>https?://.*</incregexes>
+        <!-- must not be empty: ZAP rejects an empty exclude regex -->
+        <excregexes>https?://.*\.(?:css|js|png|jpe?g|gif|ico|svg|woff2?)$</excregexes>
+        <tech>
+            <include>Db</include>
+            <include>Language</include>
+            <include>Software</include>
+        </tech>
+        <urlparserclass>org.zaproxy.zap.model.StandardParameterParser</urlparserclass>
+        <postparserclass>org.zaproxy.zap.model.StandardParameterParser</postparserclass>
+        <authentication>
+            <type>0</type>
+        </authentication>
+        <users/>
+        <forceduser>-1</forceduser>
+        <sessionmanagement>
+            <type>0</type>
+        </sessionmanagement>
+    </context>
+</configuration>
