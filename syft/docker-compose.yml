@@ -1,0 +1,58 @@
+name: syft
+
+services:
+  # One-shot SBOM generation. Roughly the equivalent of:
+  #   docker run --rm \
+  #     -v /var/run/docker.sock:/var/run/docker.sock \
+  #     -v $PWD/report:/out \
+  #     anchore/syft:latest scan docker:<image-name> \
+  #           -o cyclonedx-json=/out/syft-sbom.cdx.json
+  # The anchore/syft image is distroless (no shell, only /syft), so there is no
+  # entrypoint script: the source and output are plain compose args.
+  # Run it with: SYFT_IMAGE=<image> docker compose run --rm syft
+  #
+  # Image scan (default command): reads the image from the local docker daemon
+  # via /var/run/docker.sock.
+  syft:
+    image: anchore/syft:${SYFT_VERSION:-latest}
+    container_name: syft
+    restart: "no"
+    entrypoint: ["/syft"]
+    # <source> <flags…>: docker:<image> forces the local docker daemon.
+    command: ["scan", "docker:${SYFT_IMAGE:-}", "-o", "${SYFT_FORMAT:-cyclonedx-json}=/out/${SYFT_REPORT_NAME:-syft-sbom.cdx.json}"]
+    environment:
+      # Image to scan, as known by the local docker daemon (no default: the
+      # scan is meaningless without a target).
+      SYFT_IMAGE: ${SYFT_IMAGE:-}
+      # Output format: cyclonedx-json (default), spdx-json, syft-json,
+      # github-json, purls, syft-table …
+      SYFT_FORMAT: ${SYFT_FORMAT:-cyclonedx-json}
+      # SBOM file, relative to /out (the mounted ./report dir)
+      SYFT_REPORT_NAME: ${SYFT_REPORT_NAME:-syft-sbom.cdx.json}
+    volumes:
+      # image scans read the image from the local daemon (read-only is enough
+      # for the API calls syft makes). This is root-equivalent access to the
+      # host: only run images you trust.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # SBOM output: /out/syft-sbom.cdx.json -> ./report/syft-sbom.cdx.json
+      - ${REPORT_DIR:-./report}:/out
+      # fs-scan target (project dir: requirements.txt, package-lock.json, …),
+      # read-only
+      - ${SYFT_SCAN_DIR:-./target}:/target:ro
+
+  # Directory scan: same image, `dir:/target` instead of docker:<image>, so no
+  # docker daemon and no SYFT_IMAGE are needed. It is a separate service:
+  #   SYFT_SCAN_DIR=<project-dir> docker compose run --rm syft-fs
+  syft-fs:
+    image: anchore/syft:${SYFT_VERSION:-latest}
+    container_name: syft-fs
+    restart: "no"
+    entrypoint: ["/syft"]
+    command: ["scan", "dir:/target", "-o", "${SYFT_FORMAT:-cyclonedx-json}=/out/${SYFT_FS_REPORT_NAME:-syft-fs-sbom.cdx.json}"]
+    environment:
+      SYFT_SCAN_DIR: ${SYFT_SCAN_DIR:-./target}
+      SYFT_FORMAT: ${SYFT_FORMAT:-cyclonedx-json}
+      SYFT_FS_REPORT_NAME: ${SYFT_FS_REPORT_NAME:-syft-fs-sbom.cdx.json}
+    volumes:
+      - ${REPORT_DIR:-./report}:/out
+      - ${SYFT_SCAN_DIR:-./target}:/target:ro
