@@ -6,7 +6,8 @@ docker compose as well as inside a pipeline stage.
 ```
 cicd-security-tools/
 ├── dependency-check/   # OWASP Dependency-Check: SCA of project dependencies
-└── zaproxy/            # OWASP ZAP: dynamic application security testing
+├── zaproxy/            # OWASP ZAP: dynamic application security testing
+└── trivy/              # Aqua Trivy: image, config (IaC), fs and repo scans
 ```
 
 ## Tools
@@ -15,7 +16,7 @@ cicd-security-tools/
 |---|---|---|
 | [dependency-check](./dependency-check/README.md) | Software composition analysis — scans a project directory for vulnerable dependencies against an NVD/CVD feed | [dependency-check/README.md](./dependency-check/README.md) |
 | [zaproxy](./zaproxy/README.md) | Dynamic application security testing (DAST) — one-shot `zap-api-scan.py` run against an API definition | [zaproxy/README.md](./zaproxy/README.md) |
-| [trivy](./trivy/README.md) | Container image scanning — `trivy image` against an image in the local docker daemon, HTML report | [trivy/README.md](./trivy/README.md) |
+| [trivy](./trivy/README.md) | Image, config (IaC), fs and repo scanning — one-shot `trivy` runs with an HTML report | [trivy/README.md](./trivy/README.md) |
 
 ## dependency-check
 
