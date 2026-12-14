@@ -17,6 +17,7 @@ dc-cli ──► dc-db (nginx) ──► nvd_cache/nvdcve-*.json.gz
 | [Configuration](#configuration) | every `.env` variable, `nvd.internal` / `JENKINS_HOST` notes |
 | [Usage](#usage) | `export WORKSPACE=…` + `docker compose run --rm dc-cli`, Python note |
 | [Auto-detected flags](#auto-detected-flags) | when `--enableExperimental` is added automatically |
+| [Report screenshot](#report-screenshot) | what the generated HTML report looks like |
 | [Mirror contents](#mirror-contents) | files the CLI expects under `nvd_cache/` |
 | [Pending](#pending) | known gaps / placeholders |
 
@@ -125,6 +126,13 @@ dc-cli: /workspace looks like a Python site-packages directory, adding --enableE
 **Reminder for Python:** point `WORKSPACE` at the `site-packages` of the
 virtualenv (`<project>/.venv/lib/python3.x/site-packages`). Scanning the project
 root works but sees no installed dependencies, so nearly nothing is reported.
+
+## Report screenshot
+
+`docker compose run --rm dc-cli` — report written to `./report` (HTML by
+default, `DC_FORMAT` to change it):
+
+![dependency-check report](images/dependency-check.png)
 
 ## Mirror contents
 

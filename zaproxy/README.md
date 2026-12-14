@@ -33,6 +33,13 @@ docker compose stop api-test
 | `docker/api-test/` | mock `/openapi.json` + `/health/` served by nginx on `:8030` |
 | `.env.example` | `ZAP_*`, `CONFIG_DIR`, `API_TEST_*` |
 | `config/` | host side of `/zap/wrk`: `report.html`, `zap.out` (git-ignored) |
+| `images/` | report screenshot used in this README |
+
+## Report screenshot
+
+`docker compose run --rm zap-api` — report written to `./config/report.html`:
+
+![zaproxy report](images/zaproxy.png)
 
 ## Notes
 
