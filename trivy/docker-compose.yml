@@ -26,6 +26,9 @@ services:
       # template shipped inside the image
       TRIVY_REPORT_NAME: ${TRIVY_REPORT_NAME:-trivy-report.html}
       TRIVY_REPORT_TEMPLATE: ${TRIVY_REPORT_TEMPLATE:-@contrib/html.tpl}
+      # config-scan: directory mounted at /target and scanned with `trivy config`
+      TRIVY_SCAN_DIR: ${TRIVY_SCAN_DIR:-./target}
+      TRIVY_CONFIG_REPORT_NAME: ${TRIVY_CONFIG_REPORT_NAME:-trivy-config-report.html}
       # TRIVY_STRICT=1 adds --exit-code 1 so findings fail the run;
       # extra flags (--severity, --scanners, --template …) go here
       TRIVY_STRICT: ${TRIVY_STRICT:-0}
@@ -40,3 +43,5 @@ services:
       - ${TRIVY_CACHE_DIR:-./cache}:/root/.cache
       # report output: /out/trivy-report.html -> ./report/trivy-report.html
       - ${REPORT_DIR:-./report}:/out
+      # config-scan target (Terraform, Dockerfiles, k8s manifests, …), read-only
+      - ${TRIVY_SCAN_DIR:-./target}:/target:ro

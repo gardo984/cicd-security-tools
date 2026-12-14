@@ -1,0 +1,21 @@
+2026-12-13 - trivy: config scan
+
+Added
+- docker/trivy/entrypoint.sh: new command "config-scan", running
+  `trivy config --format template --template @contrib/html.tpl
+   -o /out/$TRIVY_CONFIG_REPORT_NAME /target`.
+- docker-compose.yml: TRIVY_SCAN_DIR (host dir, default ./target) mounted
+  read-only at /target; TRIVY_SCAN_DIR and TRIVY_CONFIG_REPORT_NAME exported.
+- .env.example: TRIVY_SCAN_DIR, TRIVY_CONFIG_REPORT_NAME.
+- .gitignore: target/ (whole directory, like report/ and cache/).
+- README.md: usage for both commands, command table, notes.
+
+Notes
+- config-scan needs neither TRIVY_IMAGE nor the docker daemon; the socket mount
+  stays on the single service and is only used by image-scan.
+- TRIVY_STRICT=1 also adds --exit-code 1 for config-scan, and
+  TRIVY_EXTRA_ARGS is appended last for both commands.
+- Fixed report names keep the two scans from overwriting each other:
+  trivy-report.html vs trivy-config-report.html.
+- target/ is git-ignored and docker creates it (as root) when missing, so
+  `mkdir -p target` keeps it user-owned.

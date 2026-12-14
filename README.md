@@ -60,6 +60,10 @@ through `/var/run/docker.sock`), HTML report written to `./report`:
 cd trivy
 export TRIVY_IMAGE=alpine:3.20            # must exist in docker images
 docker compose run --rm trivy             # report -> ./report/trivy-report.html
+
+# misconfigurations of a directory (Terraform, Dockerfiles, k8s…)
+export TRIVY_SCAN_DIR=$PWD/target         # default ./target
+docker compose run --rm trivy config-scan  # -> ./report/trivy-config-report.html
 ```
 
 See [trivy/README.md](./trivy/README.md) for the variables, `TRIVY_STRICT=1`
