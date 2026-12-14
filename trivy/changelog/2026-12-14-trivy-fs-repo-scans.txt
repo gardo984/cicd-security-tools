@@ -1,0 +1,33 @@
+2026-12-14 - trivy: fs scan, repo scan, screenshots
+
+Added
+- docker/trivy/entrypoint.sh: commands "fs-scan" (`trivy fs /target`) and
+  "repo-scan" (`trivy repo $TRIVY_REPO`), plus a run_scan helper that all four
+  commands share (report flags, --exit-code, TRIVY_EXTRA_ARGS, print, exec).
+- docker-compose.yml: TRIVY_REPO, TRIVY_FS_REPORT_NAME, TRIVY_REPO_REPORT_NAME.
+- .env.example: TRIVY_FS_REPORT_NAME, TRIVY_REPO, TRIVY_REPO_REPORT_NAME.
+- README.md: usage for the four scans, command table, notes, screenshots of the
+  four HTML reports (images/trivy-scan-{image,config,fs,repo}.png).
+- images/: fs and repo report screenshots alongside the existing ones.
+
+Fixed
+- docker/trivy/entrypoint.sh: TRIVY_EXTRA_ARGS was word-split with globbing on,
+  so patterns such as `--skip-dirs '**/*'` were expanded by the container shell
+  and trivy received stray targets (`FATAL multiple targets cannot be
+  specified`). Globbing is now disabled around that expansion (`set -f`).
+
+Notes
+- fs-scan and repo-scan are the SCA options (dependency/lockfile analysis plus
+  secret scanning); config-scan is the IaC (infrastructure as code) option
+  (Terraform, Dockerfiles, k8s manifests…).
+- fs-scan reuses the /target mount (TRIVY_SCAN_DIR, default ./target), the same
+  one config-scan uses; no new mount.
+- repo-scan clones the repository into /root/.cache, so it needs network access
+  and no extra volume, and it does not touch the /target mount.
+- Defaults are shared: --format template --template @contrib/html.tpl,
+  -o /out/trivy-{config,fs,repo}-report.html, --exit-code 1 with TRIVY_STRICT=1,
+  TRIVY_EXTRA_ARGS last.
+- TRIVY_REPO is required by repo-scan and stops with a clear message when unset.
+- Monorepos: --skip-dirs only excludes (no `!` negation, directories only, files
+  need --skip-files). Scan one component by excluding the rest, or by pointing
+  TRIVY_SCAN_DIR at it and using fs-scan/config-scan.

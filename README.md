@@ -15,6 +15,7 @@ cicd-security-tools/
 |---|---|---|
 | [dependency-check](./dependency-check/README.md) | Software composition analysis — scans a project directory for vulnerable dependencies against an NVD/CVD feed | [dependency-check/README.md](./dependency-check/README.md) |
 | [zaproxy](./zaproxy/README.md) | Dynamic application security testing (DAST) — one-shot `zap-api-scan.py` run against an API definition | [zaproxy/README.md](./zaproxy/README.md) |
+| [trivy](./trivy/README.md) | Container image scanning — `trivy image` against an image in the local docker daemon, HTML report | [trivy/README.md](./trivy/README.md) |
 
 ## dependency-check
 
@@ -50,7 +51,31 @@ Without an application to test, `docker compose up -d api-test` serves a mock
 See [zaproxy/README.md](./zaproxy/README.md) for the variable list and notes
 (context must be XML, `ZAP_STRICT=1` to fail on warnings).
 
-## Adding a tool
+## trivy
 
+One-shot trivy scans: image (local docker daemon, via `/var/run/docker.sock`),
+config (IaC), fs and repo (both SCA over dependencies) — HTML report to
+`./report`:
+
+```bash
+cd trivy
+export TRIVY_IMAGE=alpine:3.20            # must exist in docker images
+docker compose run --rm trivy             # -> ./report/trivy-report.html
+
+# misconfigurations of a directory (IaC: Terraform, Dockerfiles, k8s…)
+export TRIVY_SCAN_DIR=$PWD/target         # default ./target
+docker compose run --rm trivy config-scan  # -> ./report/trivy-config-report.html
+# SCA: dependencies/lockfiles and secrets of the same directory
+docker compose run --rm trivy fs-scan      # -> ./report/trivy-fs-report.html
+
+# SCA over a git repository
+export TRIVY_REPO=https://github.com/aquasecurity/trivy-ci-test
+docker compose run --rm trivy repo-scan    # -> ./report/trivy-repo-report.html
+```
+
+See [trivy/README.md](./trivy/README.md) for the variables, `TRIVY_STRICT=1`
+(fail on findings) and the cache notes.
+
+## Adding a tool
 One directory per tool at the repo root, with its own `README.md`,
 `.env.example` and `docker-compose.yml`, plus a link from the table above.

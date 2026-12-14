@@ -1,0 +1,10 @@
+2026-12-14 - trivy: report screenshots in the README
+
+Added
+- images/trivy-scan-image.png, images/trivy-scan-config.png: screenshots of the
+  HTML reports produced by `image-scan` and `config-scan`.
+- README.md: "Report screenshots" section embedding both images, plus the
+  images/ row in the Files table.
+
+Notes
+- Docs only, no change to the compose file or the entrypoint.

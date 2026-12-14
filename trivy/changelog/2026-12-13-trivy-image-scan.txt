@@ -1,0 +1,32 @@
+2026-12-13 - trivy: image scan stack
+
+Added
+- docker-compose.yml: trivy (aquasec/trivy:latest) one-shot service.
+- docker/trivy/entrypoint.sh: command "image-scan" (default) builds
+  `trivy image --format template --template @contrib/html.tpl
+   -o /out/$TRIVY_REPORT_NAME $TRIVY_IMAGE` from the TRIVY_* environment, prints
+  the invocation, then execs it. Any other command runs as-is.
+- .env.example: TRIVY_IMAGE / TRIVY_REPORT_NAME / TRIVY_REPORT_TEMPLATE / TRIVY_STRICT
+  / TRIVY_EXTRA_ARGS / REPORT_DIR / TRIVY_CACHE_DIR.
+- .gitignore: .env, report/, cache/ (whole directories, like zaproxy's config/).
+- README.md: usage, file table, notes.
+
+Notes
+- Modelled on the local one-liner: docker.sock, a cache mount and
+  $PWD/report:/out. The cache is a bind mount (./cache) instead of
+  $HOME/Library/Caches, which is macOS-only.
+- /var/run/docker.sock is mounted read-only; image scans only need the daemon
+  API. Access to it is root-equivalent on the host.
+- TRIVY_IMAGE has no default: image-scan stops with a clear message when it is
+  unset. TRIVY_STRICT=1 adds --exit-code 1 so findings fail the run.
+- TRIVY_EXTRA_ARGS is appended last, so a --template there overrides the
+  default @contrib/html.tpl.
+- Only the image scan exists for now (fs/repo/config are reachable by passing an
+  explicit command).
+- Cache: the DB alone is ~2 GB once java-db is pulled in, and it is written as
+  root through the bind mount. Cleanup from a container: `docker compose run
+  --rm trivy trivy clean --all|--scan-cache`; or point TRIVY_CACHE_DIR outside
+  the checkout.
+- report/ and cache/ are git-ignored entirely, so after a fresh clone docker
+  creates them (as root) on the first run; `mkdir -p report cache` beforehand
+  keeps them owned by the user.

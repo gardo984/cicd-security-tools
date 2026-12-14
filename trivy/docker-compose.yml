@@ -1,0 +1,52 @@
+name: trivy
+
+services:
+  # One-shot image scan. Roughly the equivalent of:
+  #   docker run \
+  #     -v /var/run/docker.sock:/var/run/docker.sock \
+  #     -v $HOME/Library/Caches:/root/.cache/ \
+  #     -v $PWD/report:/out/ \
+  #     aquasec/trivy:latest \
+  #     image --format template --template "@contrib/html.tpl" \
+  #           -o /out/trivy-report.html <image-name>
+  # The scan itself lives in entrypoint.sh (command "image-scan"), which builds
+  # the trivy call from the TRIVY_* environment.
+  # Run it with: TRIVY_IMAGE=<image> docker compose run --rm trivy
+  trivy:
+    image: aquasec/trivy:${TRIVY_VERSION:-latest}
+    container_name: trivy
+    restart: "no"
+    entrypoint: ["/opt/entrypoint.sh"]
+    command: ["image-scan"]
+    environment:
+      # Image to scan, as known by the local docker daemon (no default: the
+      # scan is meaningless without a target).
+      TRIVY_IMAGE: ${TRIVY_IMAGE:-}
+      # Report file, relative to /out (the mounted ./report dir) and the HTML
+      # template shipped inside the image
+      TRIVY_REPORT_NAME: ${TRIVY_REPORT_NAME:-trivy-report.html}
+      TRIVY_REPORT_TEMPLATE: ${TRIVY_REPORT_TEMPLATE:-@contrib/html.tpl}
+      # config-scan / fs-scan: directory mounted at /target
+      TRIVY_SCAN_DIR: ${TRIVY_SCAN_DIR:-./target}
+      TRIVY_CONFIG_REPORT_NAME: ${TRIVY_CONFIG_REPORT_NAME:-trivy-config-report.html}
+      TRIVY_FS_REPORT_NAME: ${TRIVY_FS_REPORT_NAME:-trivy-fs-report.html}
+      # repo-scan: git repository URL (cloned into the cache dir)
+      TRIVY_REPO: ${TRIVY_REPO:-}
+      TRIVY_REPO_REPORT_NAME: ${TRIVY_REPO_REPORT_NAME:-trivy-repo-report.html}
+      # TRIVY_STRICT=1 adds --exit-code 1 so findings fail the run;
+      # extra flags (--severity, --scanners, --template …) go here
+      TRIVY_STRICT: ${TRIVY_STRICT:-0}
+      TRIVY_EXTRA_ARGS: ${TRIVY_EXTRA_ARGS:-}
+    volumes:
+      - ./docker/trivy/entrypoint.sh:/opt/entrypoint.sh:ro
+      # image scans read the image from the local daemon (read-only is enough
+      # for the API calls trivy makes). This is root-equivalent access to the
+      # host: only run images you trust.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # vulnerability DB + cache, reused across runs (hundreds of MB)
+      - ${TRIVY_CACHE_DIR:-./cache}:/root/.cache
+      # report output: /out/trivy-report.html -> ./report/trivy-report.html
+      - ${REPORT_DIR:-./report}:/out
+      # config-scan / fs-scan target (Terraform, Dockerfiles, k8s manifests, …),
+      # read-only
+      - ${TRIVY_SCAN_DIR:-./target}:/target:ro

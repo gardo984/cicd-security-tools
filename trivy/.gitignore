@@ -1,0 +1,11 @@
+# Local configuration
+.env
+
+# Report output (trivy-report.html, trivy-config-report.html, …)
+report/
+
+# Trivy vulnerability DB / cache
+cache/
+
+# config-scan target (Terraform, Dockerfiles, k8s manifests, …)
+target/
