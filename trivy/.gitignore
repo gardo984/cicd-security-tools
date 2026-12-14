@@ -1,0 +1,8 @@
+# Local configuration
+.env
+
+# Report output (trivy-report.html, …)
+report/
+
+# Trivy vulnerability DB / cache
+cache/
