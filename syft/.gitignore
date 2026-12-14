@@ -1,0 +1,8 @@
+# Local configuration
+.env
+
+# SBOM output (syft-sbom.cdx.json, syft-fs-sbom.cdx.json, …)
+report/
+
+# fs-scan target (project directory)
+target/

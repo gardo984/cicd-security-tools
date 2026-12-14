@@ -1,0 +1,19 @@
+2026-12-14 - syft: SBOM generation
+
+Added
+- docker-compose.yml: two one-shot services on anchore/syft (distroless, no
+  shell): `syft` (image scan, docker:<image> via /var/run/docker.sock) and
+  `syft-fs` (directory scan, dir:/target).
+- SBOM output as `-o <format>=/out/<file>`: CycloneDX JSON by default
+  (syft-sbom.cdx.json / syft-fs-sbom.cdx.json) in ./report.
+- .env.example: SYFT_VERSION, SYFT_IMAGE, SYFT_FORMAT, SYFT_REPORT_NAME,
+  SYFT_SCAN_DIR, SYFT_FS_REPORT_NAME, REPORT_DIR.
+- .gitignore: .env, report/, target/.
+- README.md: usage, command table, notes.
+
+Notes
+- anchore/syft is distroless (only /syft in the image), so unlike trivy there
+  is no entrypoint.sh: the source and output flags are plain compose args.
+- syft 1.57.2 has no --fail-on / --exit-code flag, so there is no STRICT knob.
+- Verified with SYFT_IMAGE=malazo/app-library:latest -> 10131 components
+  (CycloneDX 1.7) and with a requirements.txt directory scan.

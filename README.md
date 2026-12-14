@@ -7,6 +7,7 @@ docker compose as well as inside a pipeline stage.
 cicd-security-tools/
 ├── dependency-check/   # OWASP Dependency-Check: SCA of project dependencies
 ├── zaproxy/            # OWASP ZAP: dynamic application security testing
+├── syft/               # Anchore Syft: SBOM generation (image, directory)
 └── trivy/              # Aqua Trivy: image, config (IaC), fs and repo scans
 ```
 
@@ -16,6 +17,7 @@ cicd-security-tools/
 |---|---|---|
 | [dependency-check](./dependency-check/README.md) | Software composition analysis — scans a project directory for vulnerable dependencies against an NVD/CVD feed | [dependency-check/README.md](./dependency-check/README.md) |
 | [zaproxy](./zaproxy/README.md) | Dynamic application security testing (DAST) — one-shot `zap-api-scan.py` run against an API definition | [zaproxy/README.md](./zaproxy/README.md) |
+| [syft](./syft/README.md) | SBOM generation — one-shot `syft` scans of an image or a directory, CycloneDX JSON output | [syft/README.md](./syft/README.md) |
 | [trivy](./trivy/README.md) | Image, config (IaC), fs and repo scanning — one-shot `trivy` runs with an HTML report | [trivy/README.md](./trivy/README.md) |
 
 ## dependency-check
@@ -51,6 +53,24 @@ Without an application to test, `docker compose up -d api-test` serves a mock
 
 See [zaproxy/README.md](./zaproxy/README.md) for the variable list and notes
 (context must be XML, `ZAP_STRICT=1` to fail on warnings).
+
+## syft
+
+One-shot SBOM generation: `syft` scans an image from the local docker daemon,
+`syft-fs` scans a directory — CycloneDX JSON to `./report`:
+
+```bash
+cd syft
+export SYFT_IMAGE=malazo/app-library:latest
+docker compose run --rm syft              # -> ./report/syft-sbom.cdx.json
+
+export SYFT_SCAN_DIR=$PWD/../my-project   # default ./target
+docker compose run --rm syft-fs           # -> ./report/syft-fs-sbom.cdx.json
+```
+
+The anchore/syft image is distroless (no shell), so there is no entrypoint
+script: the source and `-o <format>=/out/<file>` are compose args. See
+[syft/README.md](./syft/README.md) for the variables and notes.
 
 ## trivy
 
