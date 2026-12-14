@@ -32,6 +32,7 @@ Any argument replaces the command, e.g. `docker compose run --rm trivy sh` or
 | `report/` | host side of `/out`: `trivy-report.html`, `trivy-config-report.html` (git-ignored) |
 | `cache/` | host side of `/root/.cache`: vulnerability DB (git-ignored) |
 | `target/` | default host side of `/target` for `config-scan` (git-ignored) |
+| `images/` | report screenshots used in this README |
 
 ## Commands
 
@@ -39,6 +40,16 @@ Any argument replaces the command, e.g. `docker compose run --rm trivy sh` or
 |---|---|---|
 | `image-scan` (default) | `trivy image --format template --template @contrib/html.tpl -o /out/… $TRIVY_IMAGE` | `TRIVY_IMAGE` + docker daemon (image must exist locally) |
 | `config-scan` | `trivy config --format template --template @contrib/html.tpl -o /out/… /target` | `./target` (or `TRIVY_SCAN_DIR`) |
+
+## Report screenshots
+
+`docker compose run --rm trivy` — image scan, `./report/trivy-report.html`:
+
+![trivy image scan report](images/trivy-scan-image.png)
+
+`docker compose run --rm trivy config-scan` — config scan, `./report/trivy-config-report.html`:
+
+![trivy config scan report](images/trivy-scan-config.png)
 
 ## Notes
 
