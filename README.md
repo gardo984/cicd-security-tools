@@ -53,17 +53,24 @@ See [zaproxy/README.md](./zaproxy/README.md) for the variable list and notes
 
 ## trivy
 
-One-shot `trivy image` scan of an image in the local docker daemon (reached
-through `/var/run/docker.sock`), HTML report written to `./report`:
+One-shot trivy scans: image (local docker daemon, via `/var/run/docker.sock`),
+config (IaC), fs and repo (both SCA over dependencies) — HTML report to
+`./report`:
 
 ```bash
 cd trivy
 export TRIVY_IMAGE=alpine:3.20            # must exist in docker images
-docker compose run --rm trivy             # report -> ./report/trivy-report.html
+docker compose run --rm trivy             # -> ./report/trivy-report.html
 
-# misconfigurations of a directory (Terraform, Dockerfiles, k8s…)
+# misconfigurations of a directory (IaC: Terraform, Dockerfiles, k8s…)
 export TRIVY_SCAN_DIR=$PWD/target         # default ./target
 docker compose run --rm trivy config-scan  # -> ./report/trivy-config-report.html
+# SCA: dependencies/lockfiles and secrets of the same directory
+docker compose run --rm trivy fs-scan      # -> ./report/trivy-fs-report.html
+
+# SCA over a git repository
+export TRIVY_REPO=https://github.com/aquasecurity/trivy-ci-test
+docker compose run --rm trivy repo-scan    # -> ./report/trivy-repo-report.html
 ```
 
 See [trivy/README.md](./trivy/README.md) for the variables, `TRIVY_STRICT=1`
