@@ -1,0 +1,20 @@
+2026-12-14 - grype: SBOM vulnerability scan
+
+Added
+- docker-compose.yml: one-shot `grype` service on anchore/grype (distroless,
+  no shell): `grype sbom:/sbom/<file> -o <format>=/out/<file>`.
+- Mounts: ./sbom -> /sbom (read-only, the SBOM to scan), ./cache ->
+  /root/.cache (vulnerability DB), ./report -> /out (report output).
+- .env.example: GRYPE_VERSION, GRYPE_SBOM, GRYPE_FORMAT, GRYPE_REPORT_NAME,
+  GRYPE_DB_CACHE_DIR, GRYPE_SBOM_DIR, REPORT_DIR, GRYPE_CACHE_DIR.
+- .gitignore: .env, report/, sbom/, cache/.
+- README.md: usage, files, scan table, notes.
+- Root README.md: grype in the tree, the tools table and a usage section.
+
+Notes
+- anchore/grype is distroless (only /grype, no shell), so unlike trivy there
+  is no entrypoint.sh: the SBOM path and the -o flag are plain compose args.
+  Extra flags (e.g. --fail-on high) are passed as a full command.
+- grype exits 0 on findings unless --fail-on <severity> is passed.
+- Verified with the syft stack's CycloneDX SBOM (alpine:3.20, 92 components):
+  ./report/grype-report.json written, 6 matches, grype 0.122.1.

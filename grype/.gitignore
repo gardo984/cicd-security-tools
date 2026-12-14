@@ -1,0 +1,11 @@
+# Local configuration
+.env
+
+# Report output (grype-report.json, …)
+report/
+
+# grype vulnerability DB / cache
+cache/
+
+# SBOM input (copy or symlink the syft output here)
+sbom/

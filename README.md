@@ -7,6 +7,7 @@ docker compose as well as inside a pipeline stage.
 cicd-security-tools/
 ├── dependency-check/   # OWASP Dependency-Check: SCA of project dependencies
 ├── zaproxy/            # OWASP ZAP: dynamic application security testing
+├── grype/              # Anchore Grype: SBOM vulnerability scan
 └── trivy/              # Aqua Trivy: image, config (IaC), fs and repo scans
 ```
 
@@ -16,6 +17,7 @@ cicd-security-tools/
 |---|---|---|
 | [dependency-check](./dependency-check/README.md) | Software composition analysis — scans a project directory for vulnerable dependencies against an NVD/CVD feed | [dependency-check/README.md](./dependency-check/README.md) |
 | [zaproxy](./zaproxy/README.md) | Dynamic application security testing (DAST) — one-shot `zap-api-scan.py` run against an API definition | [zaproxy/README.md](./zaproxy/README.md) |
+| [grype](./grype/README.md) | SBOM vulnerability scan — one-shot `grype` scan of a Syft/CycloneDX/SPDX SBOM | [grype/README.md](./grype/README.md) |
 | [trivy](./trivy/README.md) | Image, config (IaC), fs and repo scanning — one-shot `trivy` runs with an HTML report | [trivy/README.md](./trivy/README.md) |
 
 ## dependency-check
@@ -76,6 +78,22 @@ docker compose run --rm trivy repo-scan    # -> ./report/trivy-repo-report.html
 
 See [trivy/README.md](./trivy/README.md) for the variables, `TRIVY_STRICT=1`
 (fail on findings) and the cache notes.
+
+## grype
+
+One-shot SBOM vulnerability scan: `grype` scans an SBOM (from the syft stack)
+for known vulnerabilities — JSON report to `./report`:
+
+```bash
+cd grype
+cp ../syft/report/syft-sbom.cdx.json sbom/ # SBOM to scan (default name)
+docker compose run --rm grype             # -> ./report/grype-report.json
+```
+
+The anchore/grype image is distroless (no shell), so there is no entrypoint
+script: the SBOM path and `-o <format>=/out/<file>` are compose args. See
+[grype/README.md](./grype/README.md) for the variables, the `--fail-on`
+note and the cache notes.
 
 ## Adding a tool
 One directory per tool at the repo root, with its own `README.md`,

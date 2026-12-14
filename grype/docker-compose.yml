@@ -1,0 +1,40 @@
+name: grype
+
+services:
+  # One-shot SBOM vulnerability scan. Roughly the equivalent of:
+  #   docker run --rm \
+  #     -v $PWD/sbom:/sbom:ro \
+  #     -v $PWD/cache:/root/.cache \
+  #     -v $PWD/report:/out \
+  #     anchore/grype:latest sbom:/sbom/syft-sbom.cdx.json \
+  #           -o json=/out/grype-report.json
+  # The anchore/grype image is distroless (no shell, only /grype), so there is
+  # no entrypoint script: the SBOM path and output flags are plain compose args.
+  # Run it with: docker compose run --rm grype
+  grype:
+    image: anchore/grype:${GRYPE_VERSION:-latest}
+    container_name: grype
+    restart: "no"
+    entrypoint: ["/grype"]
+    # sbom:<file> scans an SBOM (Syft/CycloneDX/SPDX) instead of an image or dir.
+    # Extra flags go after `--`, e.g.
+    #   docker compose run --rm grype sbom:/sbom/syft-sbom.cdx.json \
+    #     -o json=/out/x.json --fail-on high
+    command: ["sbom:/sbom/${GRYPE_SBOM:-syft-sbom.cdx.json}", "-o", "${GRYPE_FORMAT:-json}=/out/${GRYPE_REPORT_NAME:-grype-report.json}"]
+    environment:
+      # SBOM file to scan, relative to /sbom (the mounted ./sbom dir). Required
+      # in practice: there is no default SBOM content, only a default file name.
+      GRYPE_SBOM: ${GRYPE_SBOM:-syft-sbom.cdx.json}
+      # Report format: json (default), table, cyclonedx, sarif, template …
+      GRYPE_FORMAT: ${GRYPE_FORMAT:-json}
+      # Report file, relative to /out (the mounted ./report dir)
+      GRYPE_REPORT_NAME: ${GRYPE_REPORT_NAME:-grype-report.json}
+      # Vulnerability DB + cache, relative to the cache mount
+      GRYPE_DB_CACHE_DIR: ${GRYPE_DB_CACHE_DIR:-/root/.cache/grype}
+    volumes:
+      # SBOM input, read-only: ./sbom/syft-sbom.cdx.json -> /sbom/syft-sbom.cdx.json
+      - ${GRYPE_SBOM_DIR:-./sbom}:/sbom:ro
+      # vulnerability DB + cache, reused across runs (hundreds of MB)
+      - ${GRYPE_CACHE_DIR:-./cache}:/root/.cache
+      # report output: /out/grype-report.json -> ./report/grype-report.json
+      - ${REPORT_DIR:-./report}:/out
