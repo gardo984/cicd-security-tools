@@ -8,7 +8,8 @@ cicd-security-tools/
 ├── dependency-check/   # OWASP Dependency-Check: SCA of project dependencies
 ├── zaproxy/            # OWASP ZAP: dynamic application security testing
 ├── syft/               # Anchore Syft: SBOM generation (image, directory)
-└── trivy/              # Aqua Trivy: image, config (IaC), fs and repo scans
+├── trivy/              # Aqua Trivy: image, config (IaC), fs and repo scans
+└── vault/              # HashiCorp Vault: install, CLI and API reference docs
 ```
 
 ## Tools
@@ -19,6 +20,7 @@ cicd-security-tools/
 | [zaproxy](./zaproxy/README.md) | Dynamic application security testing (DAST) — one-shot `zap-api-scan.py` run against an API definition | [zaproxy/README.md](./zaproxy/README.md) |
 | [syft](./syft/README.md) | SBOM generation — one-shot `syft` scans of an image or a directory, CycloneDX JSON output | [syft/README.md](./syft/README.md) |
 | [trivy](./trivy/README.md) | Image, config (IaC), fs and repo scanning — one-shot `trivy` runs with an HTML report | [trivy/README.md](./trivy/README.md) |
+| [vault](./vault/README.md) | Secrets management — install on Rocky Linux, CLI and API reference (compose stack pending) | [vault/README.md](./vault/README.md) |
 
 ## dependency-check
 
@@ -96,6 +98,27 @@ docker compose run --rm trivy repo-scan    # -> ./report/trivy-repo-report.html
 
 See [trivy/README.md](./trivy/README.md) for the variables, `TRIVY_STRICT=1`
 (fail on findings) and the cache notes.
+
+## vault
+
+Installation and usage reference for HashiCorp Vault on Rocky Linux (the
+containerized compose stack is still pending): `yum` install from the HashiCorp
+repo, self-signed TLS certificate, systemd service, `~/.bashrc` environment,
+init/unseal, CLI commands, the API entry points and an end-to-end quick start.
+
+```bash
+# on the server (as root/admin token)
+export VAULT_ADDR=https://127.0.0.1:8200
+export VAULT_SKIP_VERIFY=true
+vault status
+vault operator init -key-shares=5 -key-threshold=3
+vault operator unseal <key-1>             # x3
+vault login
+```
+
+See [vault/README.md](./vault/README.md) for the installation steps, the
+`Quick start` exercise (policy, `userpass` user, identity entity, kv-v2 entries
+from the CLI and the API) and the Swagger/OpenAPI references.
 
 ## Adding a tool
 One directory per tool at the repo root, with its own `README.md`,
